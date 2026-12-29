@@ -1,26 +1,47 @@
-# Emberlane Home Co.: sales, CAC and LTV analytics
+# Emberlane Home Co.: Shopify sales performance dashboard
 
-This is an end-to-end analytics project for a direct-to-consumer home-goods brand on Shopify. It runs from 13 messy source exports to a Looker Studio dashboard, and then to customer acquisition cost (CAC) and lifetime value (LTV) analysis in Python. The aim is to answer one business need: **how can the store scale profitably?**
+This is an end-to-end analytics project for a direct-to-consumer home-goods brand on Shopify. It goes from messy Shopify, GA4, 3PL and finance exports to clean, modelled tables and a Looker Studio dashboard. The dashboard answers 12 business questions about **business health** and **customers and products**.
 
-> **Data note:** Emberlane Home Co. is a fictional brand. The data is synthetic and covers December 2022 to November 2026. It was built to behave like real Shopify, ad-platform, GA4 and 3PL exports, including their data-quality problems. All people, emails and phone numbers are made up.
+> **Data note:** Emberlane Home Co. is a fictional brand. The data is synthetic and covers December 2022 to November 2026. It was built to behave like real platform exports, including their data-quality problems. All people, emails and phone numbers are made up.
 
-## Business questions
+## Project series
 
-33 questions in five tiers, from monitoring to scaling decisions. The full list is in [docs/business_questions.md](docs/business_questions.md).
+The owner's goal is to **scale the business**. That goal is split into four projects, each in its own repository:
 
-1. **Business health:** revenue, orders, seasonality, markets, traffic and conversion.
-2. **Customers and products:** margin by product, gateway products, discounts, shipping policy, fulfilment cost and refunds.
-3. **Marketing efficiency:** CAC by channel, platform over-attribution, and diminishing returns.
-4. **Customer value:** retention, cohort LTV on contribution margin, and predictive LTV.
-5. **Scaling decisions:** LTV:CAC, payback, incrementality and budget allocation.
+| Part | Focus | Questions |
+|---|---|---|
+| **1 (this repo)** | Sales performance dashboard: business health, customers and products | Q1–12 |
+| 2 | Marketing efficiency: customer acquisition cost (CAC) by channel | Q13–19 |
+| 3 | Customer value: retention and lifetime value (LTV) | Q20–25 |
+| 4 | Scaling decisions: LTV:CAC, payback, incrementality and budget allocation | Q26–33 |
+
+## Business questions (this repo)
+
+**Business health**
+1. How are revenue, orders and average order value trending, compared with last year?
+2. How much revenue do we keep after discounts, refunds and cancellations?
+3. How big are the seasonal peaks, and is each one bigger than last year's?
+4. What share of revenue comes from new vs returning customers?
+5. Which markets and US states bring in the most revenue?
+6. How many people visit the site, and how many of them buy?
+
+**Customers and products**
+
+7. Which products and categories drive revenue, and which drive gross margin?
+8. Which products bring in first-time buyers, and which bring people back?
+9. Which products and categories get refunded most, and why?
+10. How much do discounts cost, and which codes lead to orders?
+11. What does it cost to fulfil an order, and did switching warehouses change it?
+12. Is the free-shipping threshold working?
+
+The full wording and data sources are in [docs/business_questions.md](docs/business_questions.md).
 
 ## Repository structure
 
 ```
-emberlane-sales-analytics/
 ├── data/
-│   ├── raw/            # 13 source exports (Shopify, Meta, Google Ads, TikTok, GA4, 3PLs, finance)
-│   └── processed/      # cleaned, modelled tables for Looker Studio and analysis (generated)
+│   ├── raw/            # source exports (Shopify, GA4, 3PLs, FX, finance)
+│   └── processed/      # cleaned, modelled tables for Looker Studio (generated, not committed)
 ├── notebooks/
 │   └── 01_clean_and_model.ipynb
 ├── docs/
@@ -28,23 +49,17 @@ emberlane-sales-analytics/
 │   ├── data_dictionary.md
 │   └── looker_studio_plan_tier1-2.md
 ├── reports/
-│   └── figures/        # exported charts and dashboard screenshots
+│   └── figures/        # dashboard screenshots and exported charts
 ├── requirements.txt
 └── README.md
 ```
 
-## Notebooks
+## Workflow
 
-| Notebook | Purpose | Outputs | Status |
-|---|---|---|---|
-| `01_clean_and_model.ipynb` | Clean all Shopify, 3PL, FX and GA4 exports, resolve customer identity, convert to USD ex-tax, and build the star schema | `data/processed/*.csv`, including `cleaning_log.csv` | Done |
-| `02_acquisition_and_cac.ipynb` | Clean ad-platform and cost exports, attribute order channels, compute CAC (Tier 3) | | Planned |
-| `03_retention_and_ltv.ipynb` | Cohorts, historical and predictive LTV on contribution margin (Tier 4) | | Planned |
-| `04_scaling_decisions.ipynb` | LTV:CAC, payback, incrementality, budget scenarios (Tier 5) | | Planned |
-
-## Dashboard
-
-The report is built in Looker Studio from the tables in `data/processed/`. The page-by-page design is in [docs/looker_studio_plan_tier1-2.md](docs/looker_studio_plan_tier1-2.md). Screenshots will go in `reports/figures/`.
+| Step | What | Output |
+|---|---|---|
+| 1. Clean and model | `notebooks/01_clean_and_model.ipynb`: clean every export, merge duplicate customer records, convert to USD ex-tax, build the star schema, and reconcile the tables | `data/processed/*.csv`, including `cleaning_log.csv` |
+| 2. Dashboard | Six Looker Studio pages built from `data/processed/`, following [docs/looker_studio_plan_tier1-2.md](docs/looker_studio_plan_tier1-2.md) | Report link and screenshots in `reports/figures/` |
 
 ## How to run
 
@@ -55,8 +70,8 @@ pip install -r requirements.txt
 jupyter lab                      # then run notebooks/01_clean_and_model.ipynb top to bottom
 ```
 
-The notebooks use paths relative to `notebooks/`, so open them from inside the repository. The processed tables are not committed. Running notebook 01 rebuilds them.
+The notebook uses paths relative to `notebooks/`, so open it from inside the repository. Running it rebuilds `data/processed/`.
 
 ## Findings
 
-Findings will be added as each notebook is completed. Every figure will cite the notebook that produced it.
+Findings will be added once the dashboard is built. Every figure will cite the notebook or dashboard page that produced it.

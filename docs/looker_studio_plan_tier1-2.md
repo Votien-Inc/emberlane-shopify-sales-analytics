@@ -24,7 +24,7 @@ Export each table as a CSV, or load it into Google Sheets or BigQuery. All money
 | `agg_revenue_bridge` | year x step | `fact_orders` | 1 (waterfall chart) |
 | `agg_ga4_funnel` | month x funnel step | `ga4_daily` | 3 (funnel chart) |
 | `agg_gateway_products` | SKU | `fact_order_lines`, `fact_orders` | 4 |
-| `dim_customers` | 1 row per resolved customer | customers, `fact_orders` | (Tier 4 cohorts) |
+| `dim_customers` | 1 row per resolved customer | customers, `fact_orders` | (lookup: buyers, repeat buyers) |
 | `dim_product` | 1 row per SKU (current attributes) | products | (lookup) |
 | `cleaning_log` | 1 row per cleaning step | all | (documentation) |
 
@@ -39,7 +39,7 @@ Exclude test orders here. Keep wholesale and cancelled orders but flag them, so 
 | order_hour, day_of_week | Number / Text | For the hour-by-weekday heatmap. |
 | customer_key | Text | Canonical customer: guest orders and duplicate accounts are resolved to one key, via normalised email. |
 | customer_order_seq, is_first_order, customer_type | Number / Bool / Text | `customer_type` is "New" when `customer_order_seq = 1`, otherwise "Returning". Count only non-cancelled, in-scope orders. |
-| first_order_month | Date | The customer's cohort month. Needed later for Tier 4. |
+| first_order_month | Date | The month of the customer's first valid order. |
 | country, region_iso | Text | ISO-2 country, plus `region_iso` such as `US-CA` or `CA-ON`, for the geo charts. |
 | currency, fx_rate | Text / Number | Rate for the order month. Fill missing months before joining. |
 | gross_sales_usd | Currency | Subtotal before discount, **with any included VAT/GST removed** (GB, AU), converted to USD. |
@@ -58,7 +58,7 @@ Exclude test orders here. Keep wholesale and cancelled orders but flag them, so 
 | fulfillment_cost_usd, payment_fee_usd | Currency | From `fact_fulfillment` (reships included), and the fee rule in the data dictionary. Stored now for later contribution-margin work. |
 | event_name, is_peak | Text / Bool | Joined from `dim_date`. |
 
-**Refund timing:** refunds are attributed to the *order's* month, so margin and LTV stay consistent per order. As a result, the most recent ~6 weeks will look slightly better than reality, because refunds that haven't happened yet are missing. Add a note on page 1. Finance would report refunds by refund date instead. If you ever need that view, keep `fact_refunds` as an extra table.
+**Refund timing:** refunds are attributed to the *order's* month, so margin stays consistent per order. As a result, the most recent ~6 weeks will look slightly better than reality, because refunds that haven't happened yet are missing. Add a note on page 1. Finance would report refunds by refund date instead. If you ever need that view, keep `fact_refunds` as an extra table.
 
 **Cancellations:** if a cancelled order has a refund record, do not subtract it twice. Either drop the order from revenue (voided) or keep it and subtract its refund, but not both.
 
@@ -188,7 +188,7 @@ Tier 1 is pages 1–3 and Tier 2 is pages 4–6. Each page answers specific numb
 | Middle left | Treemap | category → product_title. Size: `line_net_usd`. Colour: Gross Margin %. |
 | Middle right | Scatter (bubble) | One bubble per product. X: net sales. Y: Gross Margin %. Bubble size: units. Colour: category. High revenue with low margin stands out. |
 | Lower left | 100% stacked bar | Dimension `customer_type` (New / Returning), breakdown category, metric `line_net_usd`. |
-| Lower right | Table | `agg_gateway_products`: product, first-order customers, % reordered within 365 days, average days to 2nd order. This bridges to Tier 4 LTV work. |
+| Lower right | Table | `agg_gateway_products`: product, first-order customers, % reordered within 365 days, average days to 2nd order. Shows which first purchases turn buyers into repeat customers. |
 | Bottom | Time series | Net sales by month, broken down by category. Shows seasonal candles and gift-set peaks. |
 
 ### Page 5: Promotions and shipping policy (Q10, Q12)
@@ -229,9 +229,10 @@ Tier 1 is pages 1–3 and Tier 2 is pages 4–6. Each page answers specific numb
 4. **Check the report in Looker Studio.** With the same filters (date range, in-scope), the yearly totals on page 1 must match the Python reconciliation table exactly. If they don't, the cause is usually a filter (cancelled orders, wholesale) or an ID field typed as a number.
 5. Style: one colour per measure family (revenue, margin, cost), the same date control on every page, and question numbers in small text under each page title, so the report follows the business questions.
 
-## 5. Hooks for Tiers 3–5 (keep these columns now)
+## 5. Hand-off to the follow-up repositories
 
-- `channel`: derived per order in `notebooks/02` (acquisition) and joined to `fact_orders` on `order_id`; the first-order channel defines the acquisition channel.
-- `customer_key`, `first_order_month`, `customer_order_seq`: cohorts and LTV.
-- `cogs_usd`, `fulfillment_cost_usd`, `payment_fee_usd`, `refund_usd`: contribution-margin LTV.
-- Later pages: Acquisition & CAC, Retention & LTV, and a Scaling scorecard. They will reuse the same date control and filter band.
+The tables are built once here and are designed to be reused by the CAC, LTV and scaling projects:
+
+- `customer_key`, `customer_order_seq` and `first_order_month` give each customer's purchase history and first-order month.
+- `cogs_usd`, `fulfillment_cost_usd`, `payment_fee_usd` and `refund_usd` give per-order costs beyond product margin.
+- Each order's marketing channel is not derived here. The CAC project adds it from the order's tracking parameters, referrer, discount code and POS source, keyed on `order_id`.
