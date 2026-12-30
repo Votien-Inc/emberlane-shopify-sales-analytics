@@ -74,7 +74,7 @@ The notebook uses paths relative to `notebooks/`, so open it from inside the rep
 
 ## Dashboard
 
-**Live report:** [Emberlane Home Co. – Sales performance](https://datastudio.google.com/u/0/reporting/2b84a5da-b6d4-4675-a077-f1e0f1adc61c) (Looker Studio, six pages). How it was built, and why each chart looks the way it does, is in [docs/dashboard_walkthrough.md](docs/dashboard_walkthrough.md).
+**Live report:** [Emberlane Home Co. – Sales performance](https://datastudio.google.com/u/0/reporting/2b84a5da-b6d4-4675-a077-f1e0f1adc61c) (Looker Studio, six pages).
 
 ![Page 1: Executive overview](reports/figures/page1_executive_overview.png)
 
