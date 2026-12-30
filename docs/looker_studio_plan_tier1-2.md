@@ -131,24 +131,24 @@ Create these in the data source so every chart uses the same definitions.
 
 | Field | Formula |
 |---|---|
-| Orders | `COUNT_DISTINCT(order_id)` |
+| Orders | `COUNT(order_id)` (one row per order, so this equals a distinct count and adds up cleanly across file parts) |
 | Net Revenue | `SUM(net_revenue_usd)` |
-| AOV | `SUM(net_sales_usd) / COUNT_DISTINCT(order_id)` |
-| New Customers | `COUNT_DISTINCT(CASE WHEN is_first_order THEN customer_key END)` |
+| AOV | `SUM(net_sales_usd) / COUNT(order_id)` |
+| New Customers | `SUM(CASE WHEN is_first_order = "true" THEN 1 ELSE 0 END)` (each customer has exactly one first order) |
 | Returning Revenue Share | `SUM(CASE WHEN customer_type = "Returning" THEN net_revenue_usd ELSE 0 END) / SUM(net_revenue_usd)` |
 | Discount Rate | `SUM(discount_usd) / SUM(gross_sales_usd)` |
 | Refund Rate | `SUM(refund_usd) / SUM(net_sales_usd)` |
 | Gross Margin % | `SUM(gross_margin_usd) / SUM(net_sales_usd)` |
-| % Orders With Code | `COUNT_DISTINCT(CASE WHEN discount_type != "None" THEN order_id END) / COUNT_DISTINCT(order_id)` |
-| Free-Ship Qualified % | `COUNT_DISTINCT(CASE WHEN qualified_free_ship THEN order_id END) / COUNT_DISTINCT(order_id)` |
+| % Orders With Code | `SUM(CASE WHEN discount_type != "None" THEN 1 ELSE 0 END) / COUNT(order_id)` |
+| Free-Ship Qualified % | `SUM(CASE WHEN qualified_free_ship = "true" THEN 1 ELSE 0 END) / COUNT(order_id)` |
 | Order Value Bucket | `FLOOR(net_sales_usd / 5) * 5` (a dimension, used to build histograms) |
 | Peak Revenue Share | `SUM(CASE WHEN is_peak = "true" THEN net_revenue_usd ELSE 0 END) / SUM(net_revenue_usd)` (holiday peak: BF Early Access, Black Friday-Cyber Monday, December Peak) |
 | Conversion Rate (GA4) | `SUM(purchases) / SUM(sessions)` |
 | Add-to-Cart Rate | `SUM(add_to_carts) / SUM(sessions)` |
 | Checkout Completion | `SUM(purchases) / SUM(checkouts)` |
-| Fulfilment Cost / Order | `SUM(total_cost_usd) / COUNT_DISTINCT(order_id)` |
-| Reship Rate | `COUNT_DISTINCT(CASE WHEN is_reship THEN order_id END) / COUNT_DISTINCT(order_id)` |
-| Units / Order | `SUM(units) / COUNT_DISTINCT(order_id)` |
+| Fulfilment Cost / Order | `SUM(total_cost_usd) / SUM(CASE WHEN is_reship = "false" THEN 1 ELSE 0 END)` (each order has exactly one original shipment) |
+| Reship Rate | `SUM(CASE WHEN is_reship = "true" THEN 1 ELSE 0 END) / SUM(CASE WHEN is_reship = "false" THEN 1 ELSE 0 END)` (at most one reship per order) |
+| Units / Order | `SUM(units) / COUNT(order_id)` on `fact_orders` |
 
 ---
 
