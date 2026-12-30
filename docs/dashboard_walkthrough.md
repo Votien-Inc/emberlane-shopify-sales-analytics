@@ -110,7 +110,7 @@ The figures in this section are **all-time readings** (no date range selected), 
 | Combo: monthly net revenue (bars) and orders (line) | *Net revenue grows every year, with a peak every Nov–Dec* | Q1: steady growth with a clear holiday cycle |
 | Waterfall: gross → net | *Refunds and discounts take the most out of gross sales* | Q2: from about $8.63M gross, discounts take $333,880, cancellations $132,949 and refunds $347,530, leaving $7,813,417 |
 | Stacked column: new vs returning revenue by month | *Returning customers' share of revenue keeps growing* | Q4: the business depends less and less on new buyers each month |
-| Pivot heatmap: month × year | *Every month of 2024 and 2025 beat the same month a year earlier* | Q1: the year-on-year comparison at a glance (2024 total $1.92M, 2025 $2.44M; 2022 is only one month). This title keeps its years because it describes fixed history |
+| Pivot heatmap: month × year | *Every month of 2024 and 2025 beat the same month a year earlier* | Q1: the year-on-year comparison at a glance (2024 total $1.92M, 2025 $2.49M; 2022 is only one month). This title keeps its years because it describes fixed history |
 
 **Waterfall year filter.** The drop-down under the first row is labelled *Waterfall year (filters the waterfall only)*. The waterfall comes from `agg_revenue_bridge`, a small summary table with a year column and no dates, so the header date range can't filter it; this drop-down does instead. A Looker Studio filter only affects charts that use the same data source, so no other chart on the page reacts to it. Choosing 2025, for example, shrinks the waterfall total to about $2.4M while the rest of the page stays on all time.
 
