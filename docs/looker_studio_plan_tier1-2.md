@@ -36,6 +36,7 @@ Exclude test orders here. Keep wholesale and cancelled orders but flag them, so 
 |---|---|---|
 | order_id, order_number | Text | `Id` and `Name`. Set them to Text in Looker Studio so they are never summed. |
 | order_ts, order_date, order_month | Date | Parse every timestamp format and convert it to store-local time *before* taking the date. |
+| order_year, order_month_num, order_month_name | Number / Number / Text | For year-on-year pivots. Sort month names by `order_month_num`. |
 | order_hour, day_of_week | Number / Text | For the hour-by-weekday heatmap. |
 | customer_key | Text | Canonical customer: guest orders and duplicate accounts are resolved to one key, via normalised email. |
 | customer_order_seq, is_first_order, customer_type | Number / Bool / Text | `customer_type` is "New" when `customer_order_seq = 1`, otherwise "Returning". Count only non-cancelled, in-scope orders. |
@@ -93,12 +94,23 @@ Event names: Black Friday-Cyber Monday, BF Early Access (the 8 days before), Dec
 ### 1.6 Small pre-aggregated tables
 
 - **`agg_revenue_bridge`**: year, step_order, step, amount_usd, with the steps Gross sales → Discounts (−) → Cancellations (−) → Refunds (−) → Net revenue. The waterfall chart reads it directly. Include `year` so a year filter control can drive it.
-- **`agg_ga4_funnel`**: month, step_order, step (Sessions, Add to cart, Checkout, Purchase), value. This long format suits the funnel chart.
+- **`agg_ga4_funnel`**: month, month_start (a date, so the date control filters it), step_order, step (Sessions, Add to cart, Checkout, Purchase), value. This long format suits the funnel chart.
 - **`agg_gateway_products`**: sku, product_title, category, first_order_customers, pct_reordered_365d, avg_days_to_2nd_order. Only count customers with at least 365 days of history, so recent buyers don't drag the rates down.
 
 ---
 
 ## 2. Looker Studio setup
+
+### Upload
+
+1. Run `notebooks/01_clean_and_model.ipynb` so `data/processed/` is current.
+2. In Looker Studio, choose **Create → Data source → File Upload**. Upload each CSV as its own data source, named after the table (for example `fact_orders`). Each file is well under the 100 MB per-file limit.
+3. You don't need to upload `dim_date`, `dim_product` or `cleaning_log`. Their useful fields are already joined into the fact tables. `cleaning_log` can go on an optional "About the data" page.
+4. Create a blank report, add the data sources, and name it "Emberlane Home Co. – Sales performance (Q1–12)".
+
+The export is prepared for Looker Studio: booleans are written as `true`/`false`, dates as `YYYY-MM-DD`, timestamps as `YYYY-MM-DD HH:MM:SS`, and money is rounded.
+
+### Field types
 
 - **Data sources:** one per table. Set the field types:
   - Dates → Date
@@ -107,6 +119,8 @@ Event names: Black Friday-Cyber Monday, BF Early Access (the 8 days before), Dec
   - IDs → Text
   - `region_iso` → Country subdivision (1st level)
   - `country` → Country
+  - `order_month`, `first_order_month`, `month` → Text. For monthly time series, use `order_date` (or `month_start`) with the **Year Month** type instead, so the date control and previous-year comparison work.
+  - `order_year`, `order_month_num`, `order_hour` → Number, with aggregation set to None (they are dimensions).
 - **Report-level filter** (File → Report settings): `in_scope = true` on the order and line sources. Add a page-level filter `is_cancelled = false` wherever counts of orders or AOV are shown.
 - **Global controls** in a header band on every page: date range (default: last 12 complete months), Country, Customer type (New/Returning).
 - **Year-on-year:** in scorecards and time series, set *Comparison date range → Previous year*. The data ends on 30 Nov 2026, so "year to date" means Jan–Nov. Label it that way.
@@ -128,7 +142,7 @@ Create these in the data source so every chart uses the same definitions.
 | % Orders With Code | `COUNT_DISTINCT(CASE WHEN discount_type != "None" THEN order_id END) / COUNT_DISTINCT(order_id)` |
 | Free-Ship Qualified % | `COUNT_DISTINCT(CASE WHEN qualified_free_ship THEN order_id END) / COUNT_DISTINCT(order_id)` |
 | Order Value Bucket | `FLOOR(net_sales_usd / 5) * 5` (a dimension, used to build histograms) |
-| Peak Revenue Share | `SUM(CASE WHEN event_name = "Black Friday-Cyber Monday" THEN net_revenue_usd ELSE 0 END) / SUM(net_revenue_usd)` |
+| Peak Revenue Share | `SUM(CASE WHEN is_peak = "true" THEN net_revenue_usd ELSE 0 END) / SUM(net_revenue_usd)` (holiday peak: BF Early Access, Black Friday-Cyber Monday, December Peak) |
 | Conversion Rate (GA4) | `SUM(purchases) / SUM(sessions)` |
 | Add-to-Cart Rate | `SUM(add_to_carts) / SUM(sessions)` |
 | Checkout Completion | `SUM(purchases) / SUM(checkouts)` |
@@ -148,10 +162,10 @@ Tier 1 is pages 1–3 and Tier 2 is pages 4–6. Each page answers specific numb
 | Position | Chart | Setup |
 |---|---|---|
 | Top row | 6 scorecards | Net Revenue, Orders, AOV, New Customers, Returning Revenue Share, Refund Rate. Each compares with the previous year. |
-| Middle left (wide) | Combo chart | Dimension `order_month`. Bars: Net Revenue. Line: Orders on the right axis. Compare with the previous year. |
+| Middle left (wide) | Combo chart | Dimension `order_date` as Year Month. Bars: Net Revenue. Line: Orders on the right axis. Compare with the previous year. |
 | Middle right | Waterfall | `agg_revenue_bridge`: steps in order, filtered by a Year drop-down. |
-| Bottom left | Stacked column | `order_month` x `customer_type`, metric Net Revenue. Shows the new vs returning mix shifting over time. |
-| Bottom right | Pivot table with heatmap | Rows: month name. Columns: year. Metric: Net Revenue. Gives year-on-year by month at a glance. |
+| Bottom left | Stacked column | `order_date` (Year Month) x `customer_type`, metric Net Revenue. Shows the new vs returning mix shifting over time. |
+| Bottom right | Pivot table with heatmap | Rows: `order_month_name`, sorted by `order_month_num`. Columns: `order_year`. Metric: Net Revenue. Gives year-on-year by month at a glance. |
 | Footnote | Text | "Refunds attributed to order month; last ~6 weeks incomplete." |
 
 ### Page 2: Seasonality and markets (Q3, Q5)
@@ -160,7 +174,7 @@ Tier 1 is pages 1–3 and Tier 2 is pages 4–6. Each page answers specific numb
 | Position | Chart | Setup |
 |---|---|---|
 | Top left | Time series (daily) | Net Revenue by `order_date`, with a breakdown by `is_peak` or colour by event. Add a 7-day moving average as a second metric. |
-| Top right | Clustered bar | Dimension `event_name` (excluding Regular), breakdown `year`, metric Net Revenue. Shows whether each peak is bigger than last year's. |
+| Top right | Clustered bar | Dimension `event_name` (excluding Regular), breakdown `order_year`, metric Net Revenue. Shows whether each peak is bigger than last year's. |
 | Middle | Scorecards | Peak Revenue Share; Black Friday-Cyber Monday AOV vs Regular AOV; December Peak revenue. |
 | Middle right | Pivot heatmap | Rows: `order_hour`. Columns: `day_of_week`. Metric: Orders. Useful later for ad scheduling and email send times. |
 | Bottom left | Geo chart | `country`, Net Revenue (USD). |
@@ -173,7 +187,7 @@ Tier 1 is pages 1–3 and Tier 2 is pages 4–6. Each page answers specific numb
 | Position | Chart | Setup |
 |---|---|---|
 | Top row | Scorecards | Sessions, Conversion Rate, Add-to-Cart Rate, Checkout Completion, each vs the previous year. |
-| Middle left | Funnel chart | `agg_ga4_funnel`: step x value, filtered by the date control. |
+| Middle left | Funnel chart | `agg_ga4_funnel`: step x value, sorted by `step_order`. Set the chart's date dimension to `month_start` so the date control filters it. |
 | Middle right | Time series | Sessions (bars) and Conversion Rate (line, right axis), by month. |
 | Bottom left | Table | `channel_group_simple` → `source_medium`: Sessions, New users %, Conversion Rate, Purchase revenue. Top 20 rows, with a heatmap on Conversion Rate. |
 | Bottom right | Blended time series | **Blend** `ga4_daily` (date, purchases) with `fact_orders` (order_date, Orders), joined on date with a left outer join. Plot both by month to show the tracking gap between GA4 and Shopify. |
